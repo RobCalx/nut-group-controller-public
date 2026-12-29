@@ -1,0 +1,177 @@
+.TH NUT-GROUP-CONTROLLER 8 "Dezember 2026" "NUT Group Controller 1.1" "Systemverwaltung"
+.SH NAME
+nut-group-controller \- zeit- und batterieabhängige NUT-Abschaltgruppen bestimmen
+.SH ÜBERSICHT
+.B nut-group-controller
+.B --check-config
+.RI [ "--config " Pfad ]
+.br
+.B nut-group-controller --check-idle-state --config
+.I Pfad
+.B --state-dir
+.I Verzeichnis
+.br
+.B nut-group-controller --status
+.RI [ "--config " Pfad ]
+.RI [ "--status-dir " Verzeichnis ]
+.br
+.B nut-group-controller { --run-test | --run-live } --config
+.I Pfad
+.B --state-dir
+.I Verzeichnis
+.B --publish-dir
+.I Verzeichnis
+.RB [ --initialise ]
+.RI [ "--status-dir " Verzeichnis ]
+.br
+.B nut-group-controller
+.RB { --help | --version }
+.SH BESCHREIBUNG
+Serverseitige Ergänzung zu Network UPS Tools (NUT). Bei bestätigtem
+Batteriebetrieb wird die höchste konfigurierte Gruppe gewählt, deren
+Zeit- oder Ladestandsschwelle erreicht ist. Innerhalb eines Ereignisses
+sinkt die Gruppe nicht. Bei Netzrückkehr wird das Ereignis eingefroren,
+bis die stabile Netzversorgung für RESET_DELAY (standardmäßig 300
+Sekunden) nachgewiesen ist. Fehlende Beobachtungen zählen nicht dazu.
+.PP
+Version 1.1 bietet getrennte TEST- und LIVE-Betriebsarten
+im Vordergrund. LIVE-Veröffentlichungen können entfernte Monitore zum
+Herunterfahren ihrer Rechner veranlassen. Der installierte Dienst ist standardmäßig auf TEST eingestellt.
+LIVE muss der Administrator ausdrücklich aktivieren. Der Controller fährt selbst keinen Rechner herunter
+und sendet keine NUT-SET- oder FSD-Befehle. Die native NUT-Notabschaltung
+bleibt unabhängig. NUT_TRANSPORT=TLS_REQUIRED aktiviert verifizierten
+TLS-Transport mit einer vom Administrator bereitgestellten Read-only-NSS-
+Trust-Datenbank (CERTPATH); PLAIN bleibt der Standard. Der Status-Befehl
+unterscheidet konfigurierten und beobachteten Transport.
+.PP
+IGNORE_OFF_STATUS=YES ist eine ausdrückliche Kompatibilitätseinstellung
+für eine nachweislich fehlerhafte OFF-Meldung. Standard ist NO.
+Andere unklare Zustände bleiben unverändert. Eine Änderung der Option
+ändert die Ereignisidentität; bisherige Zustandsdateien werden abgelehnt.
+.SH OPTIONEN
+.TP
+.BR --help ", " -h
+Hilfe anzeigen.
+.TP
+.BR --version ", " -V
+Programmversion anzeigen.
+.TP
+.B --check-config
+Konfiguration ohne NUT-Verbindung und Zustandsänderung prüfen.
+TLS_REQUIRED erfordert die unprivilegierte Dienstidentität, ein
+qualifiziertes Backend und eine schreibgeschützte Trust-Datenbank.
+Die Vorprüfung authentifiziert keinen Server.
+.TP
+.B --check-idle-state
+Mit der bisherigen Konfiguration und Dienstidentität den gespeicherten
+Leerlaufzustand (Gruppe 0) bei gestopptem Controller prüfen. Erwirbt
+ausschließlich die vorhandene Zustandssperre; erzeugt oder ändert keine
+Dateien. Keine NUT- oder Veröffentlichungsprüfung.
+.TP
+.B --status
+Geprüfte lokale Diagnosedaten lesen, ohne TLS-Trust-Datenbank zu prüfen, NUT abzufragen,
+Ereignissperren zu erwerben, Zustände oder Veröffentlichungen zu ändern
+oder Dienste zu steuern. Die Anzeige enthält die originalen NUT-Statuswerte einer aktuellen
+Abfrage getrennt von der bewerteten Stromversorgung, beobachtete Zähler,
+unabhängige nächste Schwellenwerte, Beobachtungsalter, getrennte
+Gruppenwerte und die Controllerphase. Bedingte Restzeit ist keine
+Vorhersage des Abschaltzeitpunkts. Veraltete, fehlende, abweichende
+oder nicht überprüfbare Diagnosedaten führen zu einem Fehler.
+Sofern verfügbar, werden Batteriespannung in Volt und das separate
+Alter des Messwerts angezeigt. Bei vorhandenem Statusverzeichnis
+versucht der laufende Controller die zusätzliche Spannungsabfrage
+in freien Zeitfenstern, frühestens alle 30 Sekunden beziehungsweise
+nach dem längeren regulären Abfrageintervall. Die Diagnoseabfrage
+hat eine Frist von höchstens einer Sekunde und wird zugunsten
+regulärer Abfragen abgebrochen. Der Wert verfällt nach dem doppelten Diagnoseintervall
+oder beim Verlust der regulären Beobachtung. Die Spannung beeinflusst
+keine Gruppenentscheidung.
+Ein aktives Ereignis zeigt die erste akzeptierte Batteriebeobachtung
+in UTC und die monotone verstrichene Ereignisdauer getrennt von der
+beobachteten Batteriezeit. Die Ereignisdauer wächst auch bei
+Beobachtungsausfall oder Netzrückkehr, ohne Batteriezeit gutzuschreiben.
+Bei einem wiederhergestellten aktiven Ereignis bleiben Beginn und
+Dauer unbekannt; der dauerhafte Zustand bleibt unverändert.
+Die Anzeige listet alle konfigurierten Schwellen oberhalb der
+bekannten Sollgruppe auf, bei zwei Kriterien ausdrücklich mit ODER.
+Bei aktueller, bestätigter Batteriebeobachtung mit aktivem Ereignis
+wird für das nächste Zeitkriterium eine bedingte UTC-Schätzung aus
+der aktuellen Systemzeit und beobachteten verbleibenden Batteriezeit
+angegeben. Dies ist keine Vorhersage des Abschaltzeitpunkts:
+Ein Ladekriterium kann früher auslösen. Bei Netzrückkehr,
+Beobachtungsausfall, ausstehender Rücklesebestätigung oder nicht
+verfügbarer Uhrzeit wird die Schätzung nicht angezeigt.
+.TP
+.BI "--status-dir " Verzeichnis
+Bestehendes privates Laufzeitverzeichnis mit Modus 0700 und Eigentümer
+Controller. Der Verzeichnisname muss zur Betriebsart passen:
+nut-group-controller-test oder nut-group-controller-live.
+Vordergrundläufe veröffentlichen Diagnosedaten nur mit dieser Option.
+Die Statusabfrage verwendet standardmäßig das entsprechende Verzeichnis
+unter /run. Root (mit der Dienstidentität ngc) oder der Dienstbenutzer
+können die Datei mit Modus 0600 lesen.
+Die systemd-Einheit legt das passende Verzeichnis beim Start an
+und entfernt es beim Beenden.
+.TP
+.BI "--config " Pfad
+Absoluter Konfigurationspfad. Standard für Prüfung und Status:
+.IR /etc/nut/nut-group-controller.conf .
+.TP
+.B --run-test
+TEST-Controller im Vordergrund ohne Root-Rechte ausführen.
+Konfigurations-, Zustands- und Veröffentlichungsverzeichnis müssen
+ausdrücklich angegeben werden.
+.TP
+.B --run-live
+LIVE-Controller im Vordergrund ausschließlich mit MODE=LIVE und
+gemeinsamen übergeordneten live-Verzeichnis für state und publish.
+Vor dem produktiven Einsatz ist eine geprüfte Migration der Anlage erforderlich.
+.TP
+.BI "--state-dir " Verzeichnis
+Bestehendes, dem Dienstbenutzer gehörendes Verzeichnis mit Modus 0700.
+.TP
+.BI "--publish-dir " Verzeichnis
+Bestehendes Dienstverzeichnis mit Modus 2750, NUT-Lesegruppe und
+kanonischer Datei
+.B control.test.dev
+in TEST bzw.
+.B control.dev
+in LIVE mit Modus 0640.
+.TP
+.B --initialise
+Fehlenden Zustand ausdrücklich nur dann anlegen, wenn eine frische
+Online-Beobachtung mit Gruppe null und die vorhandene Datei der gewählten Betriebsart
+mit Gruppe null übereinstimmen. Kein Zurücksetzen oder Reparieren
+bestehender Zustände.
+.SH DATEIEN
+.TP
+.I /etc/nut/nut-group-controller.conf
+Controller-Konfiguration.
+.TP
+.I /var/lib/nut-group-controller/test/state/
+Privater Zustand und Sperrdatei.
+.TP
+.I /var/lib/nut-group-controller/test/publish/
+Getrennte TEST-Veröffentlichung und Sperrdatei, kein produktives Gerät.
+.TP
+.I /var/lib/nut-group-controller/live/state/
+Getrennter LIVE-Zustand und Sperrdatei.
+.TP
+.I /var/lib/nut-group-controller/live/publish/
+Getrenntes LIVE-Veröffentlichungsverzeichnis. Das Paket legt control.dev nicht an.
+.TP
+.I /run/nut-group-controller-test/status.snapshot
+Private, flüchtige TEST-Diagnosedatei (0600 ngc:ngc).
+.TP
+.I /run/nut-group-controller-live/status.snapshot
+Getrennte, flüchtige LIVE-Diagnosedatei.
+.SH RÜCKGABEWERT
+0 bei Erfolg, 1 bei Konfigurations- oder Laufzeitfehler oder nicht verfügbarem Status, 2 bei ungültigen Argumenten.
+.SH SIEHE AUCH
+.BR upsc (8),
+.BR upsd (8),
+.BR dummy-ups (8),
+.BR systemctl (1)
+.PP
+Die TEST-Einrichtung ist unter /usr/share/doc/nut-group-controller/PACKAGING.md beschrieben.
+LIVE.md beschreibt die Voraussetzungen für den produktiven Einsatz.

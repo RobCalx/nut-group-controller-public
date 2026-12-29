@@ -1,0 +1,12 @@
+Package: nut-group-controller
+Version: @VERSION@
+Section: admin
+Priority: optional
+Architecture: @ARCH@
+Depends: nut-client, adduser, systemd, @SHLIBS@
+Suggests: nut-server
+Maintainer: CALX
+Description: NUT Shutdown Group Controller
+ Evaluates time and battery-charge thresholds for shutdown groups
+ and publishes a mode-specific control device for Network UPS Tools.
+ The installed service is TEST-only; LIVE requires explicit activation.

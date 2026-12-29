@@ -1,0 +1,84 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+set -eu
+
+fail() { echo "nut-group-controller: $*" >&2; exit 1; }
+
+check_anchor() {
+    path=$1
+    [ ! -L "$path" ] && [ -d "$path" ] &&
+        [ "$(stat -c '%u' "$path")" = 0 ] ||
+        fail "unsafe parent directory: $path"
+    case "$(stat -c '%a' "$path")" in
+        *[2367][0-7]|*[0-7][2367]) fail "writable parent directory: $path";;
+    esac
+}
+
+# Root controls every parent where a new directory is created.
+# Never chown or chmod an existing state/publication directory.
+ensure_dir() {
+    path=$1
+    owner=$2
+    group=$3
+    mode=$4
+    if [ ! -e "$path" ] && [ ! -L "$path" ]; then
+        install -d -o "$owner" -g "$group" -m "$mode" "$path"
+    fi
+    [ ! -L "$path" ] && [ -d "$path" ] &&
+        [ "$(stat -c '%u:%g:%a' "$path")" = "$owner:$group:$mode" ] ||
+        fail "unsafe directory: $path"
+}
+
+if [ "$1" = configure ]; then
+    nut_uid=$(id -u nut) || fail "nut user missing"
+    nut_gid=$(getent group nut | cut -d: -f3)
+    [ -n "$nut_gid" ] && [ "$nut_uid" -ne 0 ] && [ "$nut_gid" -ne 0 ] &&
+        [ "$(id -g nut)" = "$nut_gid" ] || fail "invalid nut:nut account"
+
+    if ! getent passwd ngc >/dev/null; then
+        adduser --system --group --no-create-home --home /nonexistent             --shell /usr/sbin/nologin ngc
+    fi
+    ngc_uid=$(id -u ngc)
+    ngc_gid=$(getent group ngc | cut -d: -f3)
+    [ -n "$ngc_gid" ] && [ "$ngc_uid" -ne 0 ] && [ "$ngc_gid" -ne 0 ] &&
+        [ "$ngc_uid" != "$nut_uid" ] && [ "$ngc_gid" != "$nut_gid" ] &&
+        [ "$(id -g ngc)" = "$ngc_gid" ] && [ "$(id -G ngc)" = "$ngc_gid" ] ||
+        fail "invalid independent ngc identity or supplementary groups"
+    [ "$(getent passwd ngc | cut -d: -f6)" = /nonexistent ] || fail "unexpected ngc home"
+    case "$(getent passwd ngc | cut -d: -f7)" in
+        /usr/sbin/nologin|/sbin/nologin|/bin/false|/usr/bin/false) ;;
+        *) fail "ngc account permits login";;
+    esac
+
+    check_anchor /etc
+    check_anchor /etc/nut
+    config=/etc/nut/nut-group-controller.conf
+    [ ! -L "$config" ] && [ -f "$config" ] &&
+        [ "$(stat -c '%u:%h' "$config")" = 0:1 ] || fail "unsafe configuration file"
+    chown root:ngc "$config"
+    chmod 0640 "$config"
+
+    check_anchor /var
+    check_anchor /var/lib
+    base=/var/lib/nut-group-controller
+    ensure_dir "$base" 0 0 755
+    ensure_dir "$base/test" 0 0 755
+    ensure_dir "$base/test/state" "$ngc_uid" "$ngc_gid" 700
+    ensure_dir "$base/test/publish" "$ngc_uid" "$nut_gid" 2750
+
+    ensure_dir "$base/live" 0 0 755
+    ensure_dir "$base/live/state" "$ngc_uid" "$ngc_gid" 700
+    ensure_dir "$base/live/publish" "$ngc_uid" "$nut_gid" 2750
+
+    # No creation, reset, repair or deletion of event records or control definitions.
+    # An administrator must explicitly provision the selected target and initialise.
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+    fi
+    echo "nut-group-controller installed; service not started or enabled by the package."
+    echo "Default service is TEST-only. LIVE directories are provisioned but not activated."
+    echo "No control device or event record has been created."
+    echo "Review /usr/share/doc/nut-group-controller/PACKAGING.md."
+    echo "Validate (as root): runuser -u ngc -- /usr/sbin/nut-group-controller --check-config"
+fi
+exit 0

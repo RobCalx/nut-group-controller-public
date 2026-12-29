@@ -1,0 +1,164 @@
+.TH NUT-GROUP-CONTROLLER 8 "December 2026" "NUT Group Controller 1.1" "System Administration"
+.SH NAME
+nut-group-controller \- evaluate time and battery dependent NUT shutdown groups
+.SH SYNOPSIS
+.B nut-group-controller
+.B --check-config
+.RI [ "--config " path ]
+.br
+.B nut-group-controller --check-idle-state --config
+.I path
+.B --state-dir
+.I directory
+.br
+.B nut-group-controller --status
+.RI [ "--config " path ]
+.RI [ "--status-dir " directory ]
+.br
+.B nut-group-controller { --run-test | --run-live } --config
+.I path
+.B --state-dir
+.I directory
+.B --publish-dir
+.I directory
+.RB [ --initialise ]
+.RI [ "--status-dir " directory ]
+.br
+.B nut-group-controller
+.RB { --help | --version }
+.SH DESCRIPTION
+A server-side companion to Network UPS Tools (NUT). During confirmed
+battery operation, the highest configured group whose time or battery
+charge threshold is met is selected. Groups never decrease within one
+event. Mains recovery freezes the event until continuously confirmed
+for RESET_DELAY (300 seconds by default). Unavailable observations do
+not count towards this duration.
+.PP
+Version 1.1 offers separately selected TEST and LIVE
+foreground modes. LIVE publication can cause remote monitors to shut down
+their hosts. The installed service defaults to TEST. LIVE activation is an explicit administrator decision. The controller
+never shuts down a host or issues NUT SET or FSD commands itself. Native
+NUT emergency shutdown remains independent. NUT_TRANSPORT=TLS_REQUIRED
+enables verified TLS transport using an administrator-provisioned,
+read-only NSS trust database (CERTPATH); PLAIN remains the default. The
+status command distinguishes configured from observed transport.
+.PP
+IGNORE_OFF_STATUS=YES is an explicit compatibility setting for a
+verified incorrect OFF status. The default NO preserves strict status
+handling. Other ambiguous states are unchanged. Changing this option
+changes persistent event identity and refuses prior records.
+.SH OPTIONS
+.TP
+.BR --help ", " -h
+Display usage.
+.TP
+.BR --version ", " -V
+Display the program version.
+.TP
+.B --check-config
+Validate configuration without contacting NUT or modifying state.
+TLS_REQUIRED requires the unprivileged service identity, a qualified
+backend and read-only trust directory metadata. No peer authentication.
+.TP
+.B --check-idle-state
+With the old configuration and service identity, verify the persisted
+idle event (group zero) while the controller is stopped. Acquires the
+existing state lock exclusively; creates or changes no files.
+Does not verify NUT or publication.
+.TP
+.B --status
+Read a validated local diagnostic snapshot without checking the TLS trust database, querying NUT,
+acquiring event locks or changing state, publication or services.
+Displays original fresh NUT status tokens separately from interpreted
+power, observed counters, independent next thresholds, observation
+age, distinct group roles and controller phase. Conditional remaining
+time is not a predicted shutdown time. A stale, missing, mismatched,
+or unverifiable snapshot returns failure.
+Battery voltage in volts and its independent observation age are
+shown when available. With a status directory, the running controller
+attempts a separate voltage read in an idle window at most once per
+30 seconds or polling interval, whichever is longer. Diagnostic reads
+are limited to one second and cancelled for mandatory polls; a reading
+expires after twice the diagnostic interval or upon loss of the
+mandatory observation. No voltage is used in group decisions.
+An active event shows its first accepted battery observation in UTC
+and elapsed monotonic age, separately from accumulated battery time.
+The elapsed age continues during observation loss or mains recovery,
+but does not credit battery time. The start and age are unavailable
+for a restored active event; the durable record is unchanged.
+Lists all configured thresholds above the known desired group,
+including explicit OR where both criteria are used. For a fresh,
+reconciled active battery observation, the next time criterion has a
+conditional UTC estimate from the current host time and last observed
+remaining battery time. It is not a predicted shutdown instant;
+a charge criterion may trigger earlier. The estimate is unavailable
+during mains recovery, observation loss, read-back or clock failure.
+.TP
+.BI "--status-dir " directory
+The existing private 0700 runtime directory owned by the controller.
+Its leaf must be nut-group-controller-test or nut-group-controller-live,
+matching the configured mode. Foreground runs publish status only when
+this option is supplied. The status reader defaults to the corresponding
+directory under /run. Root (using the ngc account identity) or the
+controller's own user may read the 0600 snapshot.
+The systemd unit provisions the matching directory on start and
+removes it on stop.
+.TP
+.BI "--config " path
+Use an absolute configuration path. Default for checks and status:
+.IR /etc/nut/nut-group-controller.conf .
+.TP
+.B --run-test
+Run the foreground TEST controller under an unprivileged identity.
+Requires explicit configuration, state and publication paths.
+.TP
+.B --run-live
+Run the foreground LIVE controller only with MODE=LIVE and explicit
+sibling live/state and live/publish paths. Requires reviewed site migration before use.
+.TP
+.BI "--state-dir " directory
+Existing service-owned mode 0700 directory.
+.TP
+.BI "--publish-dir " directory
+Existing service-owned mode 2750 directory with a reader group and an
+existing canonical mode 0640
+.B control.test.dev
+file in TEST, or
+.B control.dev
+in LIVE.
+.TP
+.B --initialise
+Explicitly allow creation of missing state only after a fresh online
+group-zero observation agrees with the existing group-zero mode-specific file.
+Does not reset or repair existing state.
+.SH FILES
+.TP
+.I /etc/nut/nut-group-controller.conf
+Controller configuration.
+.TP
+.I /var/lib/nut-group-controller/test/state/
+Private state and lock.
+.TP
+.I /var/lib/nut-group-controller/test/publish/
+Dedicated TEST publication and lock. Not a production device.
+.TP
+.I /var/lib/nut-group-controller/live/state/
+Separate LIVE state and lock.
+.TP
+.I /var/lib/nut-group-controller/live/publish/
+Separate LIVE publication directory. The package does not create control.dev.
+.TP
+.I /run/nut-group-controller-test/status.snapshot
+Private volatile TEST diagnostic file (0600 ngc:ngc).
+.TP
+.I /run/nut-group-controller-live/status.snapshot
+Separate volatile LIVE diagnostic file.
+.SH EXIT STATUS
+0 on success; 1 on configuration, runtime or unavailable status; 2 on invalid arguments.
+.SH SEE ALSO
+.BR upsc (8),
+.BR upsd (8),
+.BR dummy-ups (8),
+.BR systemctl (1)
+.PP
+See /usr/share/doc/nut-group-controller/PACKAGING.md for safe TEST setup and LIVE.md for deployment prerequisites.

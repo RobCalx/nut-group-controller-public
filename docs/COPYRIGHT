@@ -1,0 +1,10 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: NUT Group Controller
+Source: https://github.com/RobCalx/nut-group-controller-public
+
+Files: *
+Copyright: 2026 Robert Riedel (CALX / RobCalx)
+License: GPL-2.0-or-later
+ Original project material is licensed under the GNU General Public License,
+ version 2 or (at your option) any later version, to the extent applicable
+ rights exist. See /usr/share/common-licenses/GPL-2 and the project LICENSE.

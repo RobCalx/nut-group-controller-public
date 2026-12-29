@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# NUT Group Controller - illustrative TEST configuration, not a site policy.
+NUT_SERVER="localhost"
+NUT_PORT=3493
+NUT_TRANSPORT=PLAIN
+PHYSICAL_UPS="ups-primary"
+# Only enable for verified incorrect OFF reports from the physical UPS.
+IGNORE_OFF_STATUS=NO
+CONTROL_UPS="control-test"
+
+MODE=TEST
+INTERVAL=5
+CONNECT_TIMEOUT=5
+QUERY_TIMEOUT=10
+RESET_DELAY=300
+# Maximum interval between adjacent fresh observations (seconds).
+# If omitted, defaults to INTERVAL + QUERY_TIMEOUT.
+MAX_SAMPLE_GAP=15
+LOG_LEVEL=INFO
+LOG_REPEAT_INTERVAL=300
+
+# GROUP  group  seconds  charge-percent
+# Use '-' to disable one criterion. Either enabled criterion is sufficient.
+# Illustrative thresholds only; measure actual runtime before LIVE use.
+GROUP 1 60 90
+GROUP 2 300 75
+GROUP 3 600 65
+GROUP 4 1500 50
+GROUP 5 1620 40
+GROUP 6 1800 30

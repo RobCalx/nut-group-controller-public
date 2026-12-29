@@ -1,0 +1,39 @@
+[Unit]
+Description=NUT Shutdown Group Controller (TEST)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=ngc
+Group=ngc
+ExecStartPre=/usr/sbin/nut-group-controller --check-config --config /etc/nut/nut-group-controller.conf
+ExecStart=/usr/sbin/nut-group-controller --run-test --config /etc/nut/nut-group-controller.conf --state-dir /var/lib/nut-group-controller/test/state --publish-dir /var/lib/nut-group-controller/test/publish --status-dir /run/nut-group-controller-test
+Restart=no
+KillMode=mixed
+TimeoutStopSec=15s
+UMask=0077
+RuntimeDirectory=nut-group-controller-test
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=no
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+# /run may be a separate writable mount even with ProtectSystem=strict.
+ReadOnlyPaths=/run
+ReadWritePaths=/var/lib/nut-group-controller/test/state /var/lib/nut-group-controller/test/publish /run/nut-group-controller-test
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=nut-group-controller
+SyslogLevelPrefix=yes
+
+[Install]
+WantedBy=multi-user.target

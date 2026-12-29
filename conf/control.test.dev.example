@@ -1,0 +1,4 @@
+device.mfr: Local
+device.model: Shutdown Group Controller
+ups.status: OL
+shutdown.group: 0

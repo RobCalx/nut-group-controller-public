@@ -1,0 +1,15 @@
+# Explicit administrator opt-in; never installed into a systemd drop-in path.
+[Unit]
+Description=NUT Shutdown Group Controller (LIVE)
+
+[Service]
+ExecStart=
+ExecStart=/usr/sbin/nut-group-controller --run-live --config /etc/nut/nut-group-controller.conf --state-dir /var/lib/nut-group-controller/live/state --publish-dir /var/lib/nut-group-controller/live/publish --status-dir /run/nut-group-controller-live
+ReadWritePaths=
+ReadWritePaths=/var/lib/nut-group-controller/live/state /var/lib/nut-group-controller/live/publish /run/nut-group-controller-live
+RuntimeDirectory=
+RuntimeDirectory=nut-group-controller-live
+
+# The empty RuntimeDirectory assignment also resets its mode on systemd 257.
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=no
